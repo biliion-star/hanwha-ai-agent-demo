@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+venv/
+
+agent_backup.py
+api_backup.py
+gemini_test.py
+test.py
+test_agent.py

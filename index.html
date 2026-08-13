@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Material Agent — 자재 발주 AI Agent 프로토타입 (포트폴리오)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.css" />
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root{
+    --navy-950:#04070d;
+    --navy-900:#070f1c;
+    --navy-800:#0d1a2c;
+    --navy-700:#152740;
+    --navy-600:#1f3856;
+    --line:rgba(255,255,255,0.08);
+    --orange-600:#e0530c;
+    --orange-500:#ff6a1a;
+    --orange-400:#ff8c4d;
+    --orange-100:#ffe4cf;
+    --ink-50:#f6f7f9;
+    --slate-300:#c4cdda;
+    --slate-400:#8a97a8;
+    --slate-500:#5c6a7d;
+    --cyan-400:#3ed6c4;
+    --red-400:#ff6b6b;
+  }
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:'Pretendard Variable','Pretendard',-apple-system,sans-serif;
+    background:var(--navy-950);
+    color:var(--ink-50);
+  }
+  .font-display{font-family:'Space Grotesk','Pretendard Variable',sans-serif;}
+  .font-mono{font-family:'JetBrains Mono',monospace;}
+  ::selection{background:var(--orange-500);color:#0a0a0a;}
+
+  /* ---- network canvas ---- */
+  #networkCanvas{position:absolute;inset:0;width:100%;height:100%;}
+
+  /* ---- glass card ---- */
+  .panel{
+    background:linear-gradient(180deg, rgba(21,39,64,0.55), rgba(9,17,29,0.75));
+    border:1px solid var(--line);
+    border-radius:20px;
+  }
+  .panel-solid{
+    background:var(--navy-800);
+    border:1px solid var(--line);
+    border-radius:20px;
+  }
+
+  /* ---- eyebrow line ---- */
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:.5rem;
+    font-family:'JetBrains Mono',monospace;
+    font-size:.72rem;letter-spacing:.14em;
+    color:var(--orange-400);
+    text-transform:uppercase;
+  }
+  .eyebrow::before{
+    content:"";width:18px;height:1px;background:var(--orange-500);
+    display:inline-block;
+  }
+
+  /* ---- buttons ---- */
+  .btn-primary{
+    background:linear-gradient(135deg, var(--orange-500), var(--orange-600));
+    color:#0a0704;
+    font-weight:600;
+    box-shadow:0 8px 30px -8px rgba(255,106,26,.55);
+    transition:transform .15s ease, box-shadow .15s ease, filter .15s ease;
+  }
+  .btn-primary:hover{transform:translateY(-1px);filter:brightness(1.06);box-shadow:0 12px 34px -8px rgba(255,106,26,.7);}
+  .btn-primary:active{transform:translateY(0);}
+  .btn-ghost{
+    border:1px solid rgba(255,255,255,.18);
+    color:var(--ink-50);
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .btn-ghost:hover{border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.04);}
+
+  /* ---- form inputs ---- */
+  .field-label{
+    font-size:.72rem;color:var(--slate-400);
+    font-family:'JetBrains Mono',monospace;letter-spacing:.02em;
+  }
+  .field-input{
+    width:100%;
+    background:var(--navy-900);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:.6rem .75rem;
+    color:var(--ink-50);
+    font-family:'JetBrains Mono',monospace;
+    font-size:.9rem;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  .field-input:focus{
+    outline:none;
+    border-color:var(--orange-500);
+    box-shadow:0 0 0 3px rgba(255,106,26,.18);
+  }
+  .field-input::placeholder{color:var(--slate-500);}
+
+  /* ---- process connector line (signature motif) ---- */
+  .flow-rail{position:relative;}
+  .flow-rail::before{
+    content:"";position:absolute;left:19px;top:2.6rem;bottom:.5rem;width:1px;
+    background:repeating-linear-gradient(to bottom, var(--orange-500) 0 4px, transparent 4px 9px);
+    opacity:.55;
+  }
+  .flow-node{
+    width:38px;height:38px;border-radius:9999px;
+    background:var(--navy-800);
+    border:1px solid var(--orange-500);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:.85rem;
+    color:var(--orange-400);flex-shrink:0;position:relative;z-index:1;
+  }
+
+  /* ---- status badges ---- */
+  .badge-ok{background:rgba(62,214,196,.12);color:var(--cyan-400);border:1px solid rgba(62,214,196,.35);}
+  .badge-no{background:rgba(255,107,107,.1);color:var(--red-400);border:1px solid rgba(255,107,107,.3);}
+  .badge-pick{background:rgba(255,106,26,.14);color:var(--orange-400);border:1px solid rgba(255,106,26,.4);}
+
+  /* ---- table ---- */
+  table.data-table{width:100%;border-collapse:collapse;font-size:.88rem;}
+  table.data-table th{
+    text-align:left;font-family:'JetBrains Mono',monospace;font-weight:500;
+    font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--slate-400);padding:.6rem .8rem;border-bottom:1px solid var(--line);
+  }
+  table.data-table td{padding:.75rem .8rem;border-bottom:1px solid var(--line);color:var(--slate-300);}
+  table.data-table tr.row-picked td{background:rgba(255,106,26,.06);color:var(--ink-50);}
+
+  /* ---- loading dots ---- */
+  .dot-pulse span{
+    display:inline-block;width:6px;height:6px;border-radius:9999px;
+    background:var(--orange-500);margin:0 2px;
+    animation:dotPulse 1.1s infinite ease-in-out;
+  }
+  .dot-pulse span:nth-child(2){animation-delay:.15s;}
+  .dot-pulse span:nth-child(3){animation-delay:.3s;}
+  @keyframes dotPulse{0%,80%,100%{opacity:.2;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}
+
+  /* ---- reveal ---- */
+  .reveal{opacity:0;transform:translateY(14px);transition:opacity .6s ease, transform .6s ease;}
+  .reveal.in{opacity:1;transform:translateY(0);}
+
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto;}
+    .reveal{transition:none;opacity:1;transform:none;}
+    .dot-pulse span{animation:none;}
+  }
+
+  .grain-dots{
+    background-image:radial-gradient(rgba(255,255,255,.06) 1px, transparent 1px);
+    background-size:22px 22px;
+  }
+
+  .num-scale{font-variant-numeric:tabular-nums;}
+
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  input[type=number]{-moz-appearance:textfield;}
+</style>
+</head>
+<body class="antialiased">
+
+<!-- ============ TOP DISCLAIMER RIBBON ============ -->
+<div class="w-full bg-[#150a03] border-b border-[rgba(255,106,26,.25)] text-center py-1.5 px-4">
+  <p class="text-[11px] md:text-xs text-orange-300/90 font-mono tracking-wide">
+    ⚠ 본 페이지는 한화시스템의 공식 서비스가 아닌, <span class="text-white">테스트용 포트폴리오입니다.</span> · Agent One 사례를 참고해 개인이 제작
+  </p>
+</div>
+
+<!-- ============ NAV ============ -->
+<header class="sticky top-0 z-40 backdrop-blur-md bg-[rgba(4,7,13,0.75)] border-b border-[var(--line)]">
+  <div class="max-w-7xl mx-auto px-6 md:px-10 h-16 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <circle cx="5" cy="19" r="2.4" fill="#ff6a1a"/>
+        <circle cx="19" cy="5" r="2.4" fill="#ff6a1a"/>
+        <circle cx="19" cy="19" r="2" fill="#3ed6c4"/>
+        <path d="M6.7 17.6L17.3 7" stroke="#8a97a8" stroke-width="1.2"/>
+        <path d="M19 7V17" stroke="#8a97a8" stroke-width="1.2"/>
+      </svg>
+      <span class="font-display font-semibold tracking-tight text-[15px]">Material Agent</span>
+      <span class="hidden sm:inline text-[11px] font-mono text-slate-500 border border-[var(--line)] rounded-full px-2 py-0.5 ml-1">PROTOTYPE</span>
+    </div>
+    <nav class="hidden md:flex items-center gap-7 text-sm text-slate-300">
+      <a href="#features" class="hover:text-white transition-colors">기능</a>
+      <a href="#demo" class="hover:text-white transition-colors">데모 실행</a>
+      <a href="#roi" class="hover:text-white transition-colors">ROI 계산</a>
+      <a href="#synergy" class="hover:text-white transition-colors">Enterprise AI</a>
+    </nav>
+    <a href="#demo" class="btn-primary text-[13px] px-4 py-2 rounded-lg">데모 실행</a>
+  </div>
+</header>
+
+<!-- ============ HERO ============ -->
+<section class="relative overflow-hidden border-b border-[var(--line)]">
+  <div class="absolute inset-0">
+    <canvas id="networkCanvas"></canvas>
+    <div class="absolute inset-0" style="background:radial-gradient(ellipse 80% 60% at 30% 20%, rgba(255,106,26,.10), transparent 60%), radial-gradient(ellipse 60% 50% at 85% 80%, rgba(62,214,196,.06), transparent 60%);"></div>
+    <div class="absolute inset-0" style="background:linear-gradient(180deg, rgba(4,7,13,0.2) 0%, rgba(4,7,13,0.55) 70%, var(--navy-950) 100%);"></div>
+  </div>
+
+  <div class="relative max-w-7xl mx-auto px-6 md:px-10 pt-16 md:pt-24 pb-20 md:pb-28">
+    <p class="eyebrow mb-6">B2B Enterprise AI Agent · Concept Prototype</p>
+    <h1 class="font-display font-semibold text-[2.4rem] leading-[1.12] md:text-[3.6rem] md:leading-[1.08] tracking-tight max-w-3xl">
+      반복되는 자재 발주 업무,<br/>
+      <span class="text-transparent bg-clip-text" style="background-image:linear-gradient(100deg, var(--orange-400), var(--orange-600)); -webkit-background-clip:text;">AI Agent가 판단합니다.</span>
+    </h1>
+    <p class="mt-6 text-slate-300 text-base md:text-lg max-w-xl leading-relaxed">
+      생산계획부터 재고, 공급업체 비교, 발주서 초안까지 —<br class="hidden md:block"/>
+      하나의 Agent가 판단 과정을 그대로 실행합니다.
+    </p>
+
+    <div class="mt-9 flex flex-wrap items-center gap-3">
+      <a href="#demo" class="btn-primary rounded-xl px-6 py-3.5 text-[15px] inline-flex items-center gap-2">
+        AI Agent 데모 실행
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <a href="#contact" class="btn-ghost rounded-xl px-6 py-3.5 text-[15px]">도입 상담하기</a>
+    </div>
+
+    <!-- process rail preview -->
+    <div class="mt-16 md:mt-20 flex flex-wrap gap-x-2 gap-y-4 items-center text-[13px] font-mono text-slate-400">
+      <span class="px-3 py-1.5 rounded-full border border-[var(--line)] bg-[rgba(255,255,255,.03)]">생산계획</span>
+      <svg width="16" height="10" viewBox="0 0 16 10"><path d="M0 5H14M9 1l5 4-5 4" stroke="#3a4a5f" stroke-width="1.3" fill="none"/></svg>
+      <span class="px-3 py-1.5 rounded-full border border-[var(--line)] bg-[rgba(255,255,255,.03)]">재고 확인</span>
+      <svg width="16" height="10" viewBox="0 0 16 10"><path d="M0 5H14M9 1l5 4-5 4" stroke="#3a4a5f" stroke-width="1.3" fill="none"/></svg>
+      <span class="px-3 py-1.5 rounded-full border border-[var(--line)] bg-[rgba(255,255,255,.03)]">공급업체 비교</span>
+      <svg width="16" height="10" viewBox="0 0 16 10"><path d="M0 5H14M9 1l5 4-5 4" stroke="#3a4a5f" stroke-width="1.3" fill="none"/></svg>
+      <span class="px-3 py-1.5 rounded-full border border-orange-500/40 bg-[rgba(255,106,26,.08)] text-orange-300">AI 추천</span>
+      <svg width="16" height="10" viewBox="0 0 16 10"><path d="M0 5H14M9 1l5 4-5 4" stroke="#3a4a5f" stroke-width="1.3" fill="none"/></svg>
+      <span class="px-3 py-1.5 rounded-full border border-[var(--line)] bg-[rgba(255,255,255,.03)]">담당자 승인</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FEATURES ============ -->
+<section id="features" class="max-w-7xl mx-auto px-6 md:px-10 py-20 md:py-28">
+  <div class="reveal flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-14">
+    <div>
+      <p class="eyebrow mb-4">Core Capability</p>
+      <h2 class="font-display font-semibold text-3xl md:text-[2.4rem] tracking-tight">Agent가 수행하는 세 가지 판단</h2>
+    </div>
+    <p class="text-slate-400 max-w-sm text-sm leading-relaxed">각 단계는 독립된 기능이 아니라, 하나의 Agent 안에서 이어지는 순차적 의사결정 흐름입니다.</p>
+  </div>
+
+  <div class="grid md:grid-cols-3 gap-5">
+    <div class="reveal panel p-7 relative overflow-hidden">
+      <span class="font-mono text-xs text-orange-400/70">01</span>
+      <div class="mt-4 w-11 h-11 rounded-xl flex items-center justify-center" style="background:rgba(255,106,26,.1);border:1px solid rgba(255,106,26,.25)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="5" cy="6" r="2" stroke="#ff8c4d" stroke-width="1.4"/><circle cx="19" cy="6" r="2" stroke="#ff8c4d" stroke-width="1.4"/><circle cx="12" cy="18" r="2" stroke="#ff8c4d" stroke-width="1.4"/><path d="M6.7 7.2L11 16.5M17.3 7.2L13 16.5M7 6H17" stroke="#ff8c4d" stroke-width="1.2"/></svg>
+      </div>
+      <h3 class="font-display font-semibold text-lg mt-5">기업 데이터 기반 분석</h3>
+      <p class="text-slate-400 text-sm mt-2.5 leading-relaxed">ERP·재고·생산계획 데이터를 입력하면, Agent가 현재 업무 상황을 해석하고 필요한 자재 발주량을 산출합니다.</p>
+    </div>
+
+    <div class="reveal panel p-7 relative overflow-hidden" style="transition-delay:.08s">
+      <span class="font-mono text-xs text-orange-400/70">02</span>
+      <div class="mt-4 w-11 h-11 rounded-xl flex items-center justify-center" style="background:rgba(255,106,26,.1);border:1px solid rgba(255,106,26,.25)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="3" y="10" width="6" height="9" rx="1" stroke="#ff8c4d" stroke-width="1.4"/><rect x="15" y="5" width="6" height="14" rx="1" stroke="#ff8c4d" stroke-width="1.4"/><rect x="9" y="13" width="6" height="6" rx="1" stroke="#ff8c4d" stroke-width="1.4"/></svg>
+      </div>
+      <h3 class="font-display font-semibold text-lg mt-5">공급업체 비교 및 최적 의사결정</h3>
+      <p class="text-slate-400 text-sm mt-2.5 leading-relaxed">단가·공급가능수량·납기를 종합해, 필요 수량을 감당할 수 있는 업체 중 가장 합리적인 조합을 선별합니다.</p>
+    </div>
+
+    <div class="reveal panel p-7 relative overflow-hidden" style="transition-delay:.16s">
+      <span class="font-mono text-xs text-orange-400/70">03</span>
+      <div class="mt-4 w-11 h-11 rounded-xl flex items-center justify-center" style="background:rgba(62,214,196,.1);border:1px solid rgba(62,214,196,.3)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" stroke="#3ed6c4" stroke-width="1.4"/><path d="M9 12l2 2 4-4" stroke="#3ed6c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <h3 class="font-display font-semibold text-lg mt-5">담당자 승인 기반 발주</h3>
+      <p class="text-slate-400 text-sm mt-2.5 leading-relaxed">Agent는 발주서 초안까지만 생성합니다. 최종 발주 실행은 반드시 담당자의 승인을 거칩니다 — 자동화와 사람의 통제가 함께 작동합니다.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ INTERACTIVE DEMO ============ -->
+<section id="demo" class="border-t border-[var(--line)] bg-[var(--navy-900)]">
+  <div class="max-w-7xl mx-auto px-6 md:px-10 py-20 md:py-28">
+    <div class="reveal text-center max-w-2xl mx-auto mb-14">
+      <p class="eyebrow justify-center mb-4">Live Simulation · 실제 계산 실행</p>
+      <h2 class="font-display font-semibold text-3xl md:text-[2.4rem] tracking-tight">AI Agent를 직접 실행해보세요</h2>
+      <p class="text-slate-400 mt-4 text-sm md:text-base leading-relaxed">데이터를 입력하고 실행하면, 발주량 계산 → 공급업체 비교 → 추천 → 발주서 초안까지 실제 로직으로 처리됩니다.</p>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-5">
+      <!-- 생산 데이터 -->
+      <div class="reveal panel-solid p-6 md:p-7">
+        <div class="flex items-center gap-2 mb-6">
+          <div class="flow-node !w-8 !h-8 !text-xs">1</div>
+          <h3 class="font-display font-semibold text-base">생산 데이터</h3>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="field-label">생산 목표 수량 (개)</label>
+            <input id="targetQty" type="number" class="field-input mt-1.5" value="5000" min="0"/>
+          </div>
+          <div>
+            <label class="field-label">제품 1개당 필요 자재 (개)</label>
+            <input id="materialPerUnit" type="number" class="field-input mt-1.5" value="2" min="0"/>
+          </div>
+          <div>
+            <label class="field-label">현재 자재 재고 (개)</label>
+            <input id="currentStock" type="number" class="field-input mt-1.5" value="3000" min="0"/>
+          </div>
+          <div>
+            <label class="field-label">안전재고 (개)</label>
+            <input id="safetyStock" type="number" class="field-input mt-1.5" value="1000" min="0"/>
+          </div>
+        </div>
+      </div>
+
+      <!-- 공급업체 데이터 -->
+      <div class="reveal panel-solid p-6 md:p-7" style="transition-delay:.08s">
+        <div class="flex items-center justify-between mb-6">
+          <div class="flex items-center gap-2">
+            <div class="flow-node !w-8 !h-8 !text-xs">2</div>
+            <h3 class="font-display font-semibold text-base">공급업체 데이터</h3>
+          </div>
+          <button id="addSupplierBtn" class="text-xs font-mono text-orange-400 border border-orange-500/40 rounded-lg px-3 py-1.5 hover:bg-orange-500/10 transition-colors">+ 공급업체 추가</button>
+        </div>
+        <div id="supplierList" class="space-y-3"></div>
+      </div>
+    </div>
+
+    <!-- run button -->
+    <div class="reveal mt-6 flex flex-col items-center gap-3">
+      <button id="runAnalysisBtn" class="btn-primary rounded-xl px-10 py-4 text-[15px] w-full sm:w-auto inline-flex items-center justify-center gap-2.5">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M13 3L4 14h6l-1 7 9-11h-6l1-7z" stroke="#0a0704" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        AI 분석 실행
+      </button>
+      <p id="statusLine" class="font-mono text-xs text-slate-500 h-4"></p>
+    </div>
+
+    <!-- results -->
+    <div id="resultsWrap" class="mt-14 hidden">
+      <div class="flow-rail pl-14 space-y-10">
+
+        <!-- ① 필요 발주량 -->
+        <div class="relative reveal-r">
+          <div class="flow-node absolute -left-14 top-0">①</div>
+          <p class="eyebrow mb-3">필요한 발주량</p>
+          <div class="panel-solid p-6 grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <p class="field-label">필요 자재량</p>
+              <p id="outRequiredMaterial" class="font-display font-semibold text-2xl mt-1 num-scale">–</p>
+            </div>
+            <div>
+              <p class="field-label">현재 재고</p>
+              <p id="outCurrentStock" class="font-display font-semibold text-2xl mt-1 num-scale text-slate-300">–</p>
+            </div>
+            <div>
+              <p class="field-label">안전재고</p>
+              <p id="outSafetyStock" class="font-display font-semibold text-2xl mt-1 num-scale text-slate-300">–</p>
+            </div>
+            <div class="border-l border-[var(--line)] pl-4 -ml-4 md:ml-0 md:border-l md:pl-4">
+              <p class="field-label text-orange-400">실제 발주 필요량</p>
+              <p id="outOrderQty" class="font-display font-semibold text-2xl mt-1 num-scale text-orange-400">–</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ② 공급업체 비교 -->
+        <div class="relative reveal-r">
+          <div class="flow-node absolute -left-14 top-0">②</div>
+          <p class="eyebrow mb-3">공급업체 비교</p>
+          <div class="panel-solid p-2 md:p-3 overflow-x-auto">
+            <table class="data-table min-w-[560px]">
+              <thead>
+                <tr><th>업체명</th><th>단가</th><th>공급가능수량</th><th>납기</th><th>공급가능 여부</th></tr>
+              </thead>
+              <tbody id="supplierTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ③ AI 추천 업체 -->
+        <div class="relative reveal-r">
+          <div class="flow-node absolute -left-14 top-0">③</div>
+          <p class="eyebrow mb-3">AI 추천 업체</p>
+          <div class="panel p-6 md:p-7" style="border-color:rgba(255,106,26,.35);">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="badge-pick text-xs font-mono px-3 py-1 rounded-full">AI RECOMMENDATION</span>
+              <h4 id="outRecommendName" class="font-display font-semibold text-xl">–</h4>
+            </div>
+            <ul id="outRecommendReasons" class="mt-5 space-y-2 text-sm text-slate-300"></ul>
+          </div>
+        </div>
+
+        <!-- ④ 의사결정 근거 -->
+        <div class="relative reveal-r">
+          <div class="flow-node absolute -left-14 top-0">④</div>
+          <p class="eyebrow mb-3">의사결정 근거</p>
+          <div class="panel-solid p-6 md:p-7">
+            <p class="text-slate-400 text-sm mb-5">가격과 납기를 함께 고려해 <span class="text-white">종합 점수</span>가 가장 높은 업체를 선택했습니다. 공급 가능 수량이 발주 필요량에 못 미치는 업체는 비교 대상에서 제외됩니다.</p>
+            <div id="decisionBars" class="space-y-4"></div>
+          </div>
+        </div>
+
+        <!-- ⑤ 발주서 초안 -->
+        <div class="relative reveal-r">
+          <div class="flow-node absolute -left-14 top-0">⑤</div>
+          <p class="eyebrow mb-3">발주서 초안</p>
+          <div class="panel-solid p-6 md:p-7">
+            <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-5 font-mono text-sm">
+              <div><p class="field-label">공급업체</p><p id="poVendor" class="text-white mt-1">–</p></div>
+              <div><p class="field-label">품목</p><p class="text-white mt-1">주요 생산 자재</p></div>
+              <div><p class="field-label">발주수량</p><p id="poQty" class="text-white mt-1">–</p></div>
+              <div><p class="field-label">단가</p><p id="poPrice" class="text-white mt-1">–</p></div>
+              <div><p class="field-label">예상 구매금액</p><p id="poTotal" class="text-orange-400 mt-1">–</p></div>
+              <div><p class="field-label">납기</p><p id="poLeadTime" class="text-white mt-1">–</p></div>
+            </div>
+
+            <div class="mt-7 flex flex-col sm:flex-row sm:items-center gap-4 justify-between border-t border-[var(--line)] pt-6">
+              <p class="text-xs md:text-sm text-slate-400 flex items-center gap-2">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" class="flex-shrink-0"><path d="M12 9v4M12 17h.01M10.3 3.9L2.5 18a1.5 1.5 0 001.3 2.3h16.4a1.5 1.5 0 001.3-2.3L13.7 3.9a1.5 1.5 0 00-2.6 0z" stroke="#ff8c4d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                최종 발주 여부는 <span class="text-white font-medium">담당자 승인</span>이 필요합니다.
+              </p>
+              <div class="flex gap-2.5 flex-shrink-0">
+                <button id="approveBtn" class="btn-primary text-xs px-4 py-2.5 rounded-lg">발주서 승인 요청</button>
+                <button id="rejectBtn" class="btn-ghost text-xs px-4 py-2.5 rounded-lg">초안 반려</button>
+              </div>
+            </div>
+            <p id="approvalStatus" class="mt-4 text-xs font-mono hidden"></p>
+          </div>
+        </div>
+
+        <!-- ⑥ AI Agent 종합 리포트 -->
+        <div class="relative reveal-r">
+          <div class="flow-node absolute -left-14 top-0">⑥</div>
+          <p class="eyebrow mb-3">AI Agent 종합 리포트</p>
+          <div class="panel-solid p-6 md:p-7">
+            <pre id="aiReportText" class="text-sm text-slate-300 leading-relaxed whitespace-pre-wrap font-sans">–</pre>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ROI DEMO ============ -->
+<section id="roi" class="border-t border-[var(--line)]">
+  <div class="max-w-7xl mx-auto px-6 md:px-10 py-20 md:py-28">
+    <div class="reveal max-w-2xl mb-14">
+      <p class="eyebrow mb-4">ROI Simulator</p>
+      <h2 class="font-display font-semibold text-3xl md:text-[2.4rem] tracking-tight">도입 효과, 숫자로 확인하기</h2>
+      <p class="text-slate-400 mt-4 text-sm md:text-base leading-relaxed">현재 발주 업무량과 인건비를 입력하면 자동화 도입 시 예상 절감 효과를 계산합니다. 실제 도입 효과는 기업 환경에 따라 달라질 수 있습니다.</p>
+    </div>
+
+    <div class="grid lg:grid-cols-5 gap-5">
+      <div class="reveal panel-solid p-6 md:p-7 lg:col-span-2">
+        <h3 class="font-display font-semibold text-base mb-5">입력 값</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="field-label">월 평균 발주 건수 (건)</label>
+            <input id="roiOrders" type="number" class="field-input mt-1.5" value="120" min="0"/>
+          </div>
+          <div>
+            <label class="field-label">발주 1건당 소요시간 (시간)</label>
+            <input id="roiHoursPerOrder" type="number" step="0.1" class="field-input mt-1.5" value="1.5" min="0"/>
+          </div>
+          <div>
+            <label class="field-label">시간당 인건비 (원)</label>
+            <input id="roiWage" type="number" class="field-input mt-1.5" value="25000" min="0"/>
+          </div>
+          <div>
+            <label class="field-label">자동화율 (%)</label>
+            <input id="roiAutomationRate" type="number" class="field-input mt-1.5" value="75" min="0" max="100"/>
+          </div>
+          <div>
+            <label class="field-label">Agent 구축비 (원, 1회)</label>
+            <input id="roiBuildCost" type="number" class="field-input mt-1.5" value="40000000" min="0"/>
+          </div>
+          <div>
+            <label class="field-label">월 운영비 (원)</label>
+            <input id="roiOpCost" type="number" class="field-input mt-1.5" value="1200000" min="0"/>
+          </div>
+          <button id="calcRoiBtn" class="btn-primary w-full rounded-lg py-3 text-sm mt-2">ROI 계산</button>
+        </div>
+      </div>
+
+      <div class="reveal lg:col-span-3 grid sm:grid-cols-2 gap-4" style="transition-delay:.1s">
+        <div class="panel-solid p-6">
+          <p class="field-label">기존 업무시간 (월)</p>
+          <p id="roiExistingHours" class="font-display font-semibold text-2xl mt-2 num-scale">–</p>
+          <p class="text-xs text-slate-500 mt-1">자동화 전 담당자 소요시간</p>
+        </div>
+        <div class="panel-solid p-6">
+          <p class="field-label">절감 시간 (월)</p>
+          <p id="roiSavedHours" class="font-display font-semibold text-2xl mt-2 num-scale text-cyan-400">–</p>
+          <p class="text-xs text-slate-500 mt-1">Agent 자동화로 확보되는 시간</p>
+        </div>
+        <div class="panel-solid p-6">
+          <p class="field-label">인건비 절감액 (월)</p>
+          <p id="roiLaborSavings" class="font-display font-semibold text-2xl mt-2 num-scale">–</p>
+          <p class="text-xs text-slate-500 mt-1">절감 시간 × 시간당 인건비</p>
+        </div>
+        <div class="panel-solid p-6">
+          <p class="field-label">월 순절감액</p>
+          <p id="roiNetSavings" class="font-display font-semibold text-2xl mt-2 num-scale text-orange-400">–</p>
+          <p class="text-xs text-slate-500 mt-1">인건비 절감액 − 월 운영비</p>
+        </div>
+        <div class="panel-solid p-6">
+          <p class="field-label">투자 회수 기간</p>
+          <p id="roiPayback" class="font-display font-semibold text-2xl mt-2 num-scale">–</p>
+          <p class="text-xs text-slate-500 mt-1">구축비 ÷ 월 순절감액</p>
+        </div>
+        <div class="panel-solid p-6" style="border-color:rgba(255,106,26,.3)">
+          <p class="field-label">연간 ROI</p>
+          <p id="roiAnnual" class="font-display font-semibold text-2xl mt-2 num-scale text-orange-400">–</p>
+          <p class="text-xs text-slate-500 mt-1">(연 순절감액 − 구축비) ÷ 구축비</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HANWHA ICT SYNERGY ============ -->
+<section id="synergy" class="relative border-t border-[var(--line)] overflow-hidden">
+  <div class="absolute inset-0 grain-dots opacity-40" style="background-color:var(--navy-900);"></div>
+  <div class="absolute inset-0" style="background:radial-gradient(ellipse 60% 50% at 80% 10%, rgba(255,106,26,.10), transparent 60%);"></div>
+
+  <div class="relative max-w-7xl mx-auto px-6 md:px-10 py-20 md:py-28">
+    <div class="reveal max-w-3xl">
+      <p class="eyebrow mb-5">Enterprise AI Architecture</p>
+      <blockquote class="font-display font-semibold text-2xl md:text-[2rem] leading-snug tracking-tight">
+        “Enterprise AI는 단순한 챗봇이 아니라,<br class="hidden md:block"/>
+        기업의 데이터와 업무 프로세스 안에서 작동해야 합니다.”
+      </blockquote>
+    </div>
+
+    <div class="reveal mt-12 grid sm:grid-cols-2 lg:grid-cols-5 gap-4" style="transition-delay:.1s">
+      <div class="panel p-5">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-4" style="background:rgba(255,106,26,.1)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h10" stroke="#ff8c4d" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+        <p class="text-sm font-medium">기업 데이터 연계</p>
+      </div>
+      <div class="panel p-5">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-4" style="background:rgba(255,106,26,.1)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" stroke="#ff8c4d" stroke-width="1.5"/></svg></div>
+        <p class="text-sm font-medium">보안 중심 설계</p>
+      </div>
+      <div class="panel p-5">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-4" style="background:rgba(255,106,26,.1)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="6" r="2.5" stroke="#ff8c4d" stroke-width="1.5"/><circle cx="18" cy="18" r="2.5" stroke="#ff8c4d" stroke-width="1.5"/><path d="M8 8l8 8" stroke="#ff8c4d" stroke-width="1.5"/></svg></div>
+        <p class="text-sm font-medium">업무 프로세스 자동화</p>
+      </div>
+      <div class="panel p-5">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-4" style="background:rgba(62,214,196,.12)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3" stroke="#3ed6c4" stroke-width="1.5"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6" stroke="#3ed6c4" stroke-width="1.5"/></svg></div>
+        <p class="text-sm font-medium">Human-in-the-loop</p>
+      </div>
+      <div class="panel p-5">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-4" style="background:rgba(255,106,26,.1)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="7" height="7" rx="1.5" stroke="#ff8c4d" stroke-width="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5" stroke="#ff8c4d" stroke-width="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5" stroke="#ff8c4d" stroke-width="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5" stroke="#ff8c4d" stroke-width="1.5"/></svg></div>
+        <p class="text-sm font-medium">확장 가능한 Agent Architecture</p>
+      </div>
+    </div>
+
+    <p class="reveal text-xs text-slate-500 mt-10 max-w-xl leading-relaxed" style="transition-delay:.15s">
+      본 섹션은 한화시스템 ICT의 B2B AI Agent 사업(Agent One)이 지향하는 방향성을 참고해 재구성한 콘셉트 설명이며, 한화시스템의 실제 기술 적용 여부나 공식 인증을 의미하지 않습니다.
+    </p>
+  </div>
+</section>
+
+<!-- ============ FOOTER / CONTACT ============ -->
+<footer id="contact" class="border-t border-[var(--line)] bg-[var(--navy-900)]">
+  <div class="max-w-7xl mx-auto px-6 md:px-10 py-16">
+    <div class="grid md:grid-cols-2 gap-10 items-start">
+      <div>
+        <div class="flex items-center gap-2.5 mb-4">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <circle cx="5" cy="19" r="2.4" fill="#ff6a1a"/><circle cx="19" cy="5" r="2.4" fill="#ff6a1a"/><circle cx="19" cy="19" r="2" fill="#3ed6c4"/>
+            <path d="M6.7 17.6L17.3 7" stroke="#8a97a8" stroke-width="1.2"/><path d="M19 7V17" stroke="#8a97a8" stroke-width="1.2"/>
+          </svg>
+          <span class="font-display font-semibold">Material Agent</span>
+        </div>
+        <p class="text-sm text-slate-400 leading-relaxed max-w-sm">
+          한화시스템 ICT의 B2B AI Agent 솔루션(Agent One)을 참고해 제작한 테스트용 포트폴리오입니다. 실제 서비스, 계약, 기술 제휴와 무관합니다.
+        </p>
+      </div>
+      <div class="md:justify-self-end w-full max-w-sm panel-solid p-6">
+        <p class="field-label mb-3">도입 상담 (데모)</p>
+        <p class="text-sm text-slate-300 leading-relaxed">이 영역은 실제 접수 기능이 없는 포트폴리오 시연용 UI입니다. 실제 제품이라면 이 자리에 상담 신청 폼이 위치합니다.</p>
+        <button disabled class="mt-4 w-full text-sm py-2.5 rounded-lg border border-[var(--line)] text-slate-500 cursor-not-allowed">상담 신청 (데모 비활성)</button>
+      </div>
+    </div>
+    <div class="mt-12 pt-6 border-t border-[var(--line)] flex flex-col sm:flex-row justify-between gap-3 text-xs text-slate-500 font-mono">
+      <p>© Portfolio Prototype · Not affiliated with Hanwha Systems Co., Ltd.</p>
+      <p>Reference: Hanwha Systems ICT · Agent One (concept reference only)</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============ 0. reduced motion helper ============ */
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ============ 1. network canvas background ============ */
+  var canvas = document.getElementById('networkCanvas');
+  var ctx = canvas.getContext('2d');
+  var heroSection = canvas.closest('section');
+  var nodes = [];
+  var NODE_COUNT = 46;
+  var LINK_DIST = 130;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resizeCanvas(){
+    var rect = heroSection.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+
+  function initNodes(){
+    var rect = heroSection.getBoundingClientRect();
+    nodes = [];
+    for (var i=0;i<NODE_COUNT;i++){
+      nodes.push({
+        x: Math.random()*rect.width,
+        y: Math.random()*rect.height,
+        vx: (Math.random()-0.5)*0.18,
+        vy: (Math.random()-0.5)*0.18,
+        r: Math.random()<0.14 ? (Math.random()*1.6+1.6) : (Math.random()*1+0.6),
+        accent: Math.random()<0.14
+      });
+    }
+  }
+
+  function drawFrame(){
+    var rect = heroSection.getBoundingClientRect();
+    ctx.clearRect(0,0,rect.width,rect.height);
+
+    for (var i=0;i<nodes.length;i++){
+      var n = nodes[i];
+      if (!reduceMotion){
+        n.x += n.vx; n.y += n.vy;
+        if (n.x < -20) n.x = rect.width+20;
+        if (n.x > rect.width+20) n.x = -20;
+        if (n.y < -20) n.y = rect.height+20;
+        if (n.y > rect.height+20) n.y = -20;
+      }
+    }
+
+    for (var a=0; a<nodes.length; a++){
+      for (var b=a+1; b<nodes.length; b++){
+        var dx = nodes[a].x-nodes[b].x, dy = nodes[a].y-nodes[b].y;
+        var dist = Math.sqrt(dx*dx+dy*dy);
+        if (dist < LINK_DIST){
+          var alpha = (1 - dist/LINK_DIST) * 0.16;
+          ctx.strokeStyle = 'rgba(255,140,77,'+alpha.toFixed(3)+')';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(nodes[a].x, nodes[a].y);
+          ctx.lineTo(nodes[b].x, nodes[b].y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    for (var j=0;j<nodes.length;j++){
+      var nd = nodes[j];
+      ctx.beginPath();
+      ctx.arc(nd.x, nd.y, nd.r, 0, Math.PI*2);
+      ctx.fillStyle = nd.accent ? 'rgba(255,106,26,0.75)' : 'rgba(140,160,185,0.45)';
+      ctx.fill();
+    }
+
+    if (!reduceMotion) requestAnimationFrame(drawFrame);
+  }
+
+  resizeCanvas();
+  initNodes();
+  drawFrame();
+  window.addEventListener('resize', function(){
+    resizeCanvas();
+    initNodes();
+    if (reduceMotion) drawFrame();
+  });
+
+  /* ============ 2. scroll reveal ============ */
+  var revealEls = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (entry.isIntersecting){
+          entry.target.classList.add('in');
+          io.unobserve(entry.target);
+        }
+      });
+    }, {threshold:0.12});
+    revealEls.forEach(function(el){ io.observe(el); });
+  } else {
+    revealEls.forEach(function(el){ el.classList.add('in'); });
+  }
+
+  /* ============ 3. supplier rows ============ */
+  var supplierList = document.getElementById('supplierList');
+  var addSupplierBtn = document.getElementById('addSupplierBtn');
+  var supplierSeed = [
+    {name:'A업체', price:1200, qty:6000, lead:7},
+    {name:'B업체', price:1100, qty:9000, lead:3},
+    {name:'C업체', price:1050, qty:5000, lead:10}
+  ];
+  var supplierUid = 0;
+
+  function addSupplierRow(seed){
+    supplierUid++;
+    var id = supplierUid;
+    var row = document.createElement('div');
+    row.className = 'grid grid-cols-2 sm:grid-cols-5 gap-2 items-end bg-[rgba(255,255,255,.02)] border border-[var(--line)] rounded-xl p-3';
+    row.dataset.rowId = id;
+    row.innerHTML =
+      '<div class="col-span-2 sm:col-span-1">'+
+        '<label class="field-label">업체명</label>'+
+        '<input type="text" class="field-input mt-1.5 supplier-name" value="'+(seed ? seed.name : ('업체'+id))+'"/>'+
+      '</div>'+
+      '<div>'+
+        '<label class="field-label">단가(원)</label>'+
+        '<input type="number" class="field-input mt-1.5 supplier-price" value="'+(seed ? seed.price : 1000)+'" min="0"/>'+
+      '</div>'+
+      '<div>'+
+        '<label class="field-label">공급가능(개)</label>'+
+        '<input type="number" class="field-input mt-1.5 supplier-qty" value="'+(seed ? seed.qty : 1000)+'" min="0"/>'+
+      '</div>'+
+      '<div>'+
+        '<label class="field-label">납기(일)</label>'+
+        '<input type="number" class="field-input mt-1.5 supplier-lead" value="'+(seed ? seed.lead : 5)+'" min="0"/>'+
+      '</div>'+
+      '<button type="button" class="remove-supplier-btn text-slate-500 hover:text-red-400 transition-colors text-xs font-mono h-[38px] flex items-center justify-center border border-[var(--line)] rounded-lg" aria-label="공급업체 삭제">삭제</button>';
+    supplierList.appendChild(row);
+
+    row.querySelector('.remove-supplier-btn').addEventListener('click', function(){
+      if (supplierList.children.length <= 1) return;
+      row.remove();
+    });
+  }
+
+  supplierSeed.forEach(function(s){ addSupplierRow(s); });
+  addSupplierBtn.addEventListener('click', function(){ addSupplierRow(null); });
+
+  /* ============ 4. formatters ============ */
+  function won(n){ return Math.round(n).toLocaleString('ko-KR') + '원'; }
+  function num(n){ return Math.round(n).toLocaleString('ko-KR'); }
+
+  /* ============ 5. analysis engine ============ */
+  var runBtn = document.getElementById('runAnalysisBtn');
+  var statusLine = document.getElementById('statusLine');
+  var resultsWrap = document.getElementById('resultsWrap');
+
+  function getSuppliers(){
+    var rows = supplierList.querySelectorAll('[data-row-id]');
+    var list = [];
+    rows.forEach(function(row){
+      var name = row.querySelector('.supplier-name').value.trim() || '이름없음';
+      var price = parseFloat(row.querySelector('.supplier-price').value) || 0;
+      var qty = parseFloat(row.querySelector('.supplier-qty').value) || 0;
+      var lead = parseFloat(row.querySelector('.supplier-lead').value) || 0;
+      list.push({name:name, price:price, qty:qty, lead:lead});
+    });
+    return list;
+  }
+
+  /* ============ 백엔드 연동 설정 ============ */
+  var API_BASE = 'http://127.0.0.1:8000';
+
+  // 화면 입력값(name/price/qty/lead) → api.py가 기대하는 형식(name/unit_price/available_quantity/lead_time)으로 변환
+  function buildApiSuppliers(suppliers){
+    return suppliers.map(function(s){
+      return {
+        name: s.name,
+        unit_price: s.price,
+        available_quantity: s.qty,
+        lead_time: s.lead
+      };
+    });
+  }
+
+  // agent.py의 run_agent() 결과(payload)를 기존 결과 화면 DOM에 그대로 표시
+  function renderResults(payload, clientInput){
+    var orderResult = payload.order_result || {};
+    var supplierResult = payload.supplier_result || [];
+    var supplierChoice = payload.supplier_choice || null;
+    var purchaseOrderResult = payload.purchase_order || {};
+    var aiReport = payload.report || '';
+
+    var targetQty = clientInput.targetQty;
+    var materialPerUnit = clientInput.materialPerUnit;
+    var currentStock = clientInput.currentStock;
+    var safetyStock = clientInput.safetyStock;
+    var inputSuppliers = clientInput.suppliers;
+
+    var requiredMaterial = targetQty * materialPerUnit;
+    var orderQty = (typeof orderResult.order_quantity === 'number')
+      ? orderResult.order_quantity
+      : Math.max(0, requiredMaterial + safetyStock - currentStock);
+
+    document.getElementById('outRequiredMaterial').textContent = num(requiredMaterial)+'개';
+    document.getElementById('outCurrentStock').textContent = num(currentStock)+'개';
+    document.getElementById('outSafetyStock').textContent = num(safetyStock)+'개';
+    document.getElementById('outOrderQty').textContent = num(orderQty)+'개';
+
+    // ② 공급업체 비교 테이블 (agent.py check_suppliers 결과 사용)
+    var tbody = document.getElementById('supplierTableBody');
+    tbody.innerHTML = '';
+    supplierResult.forEach(function(s){
+      var matched = inputSuppliers.find(function(is){ return is.name === s.supplier; });
+      var availableQty = matched ? matched.qty : null;
+      var isPicked = supplierChoice && s.supplier === supplierChoice.supplier;
+      var ok = !!s.quantity_available;
+      var tr = document.createElement('tr');
+      if (isPicked) tr.className = 'row-picked';
+      tr.innerHTML =
+        '<td class="font-medium '+(isPicked?'text-orange-400':'text-white')+'">'+s.supplier+(isPicked?' <span class="text-[10px] font-mono text-orange-400 ml-1">★ 추천</span>':'')+'</td>'+
+        '<td class="font-mono">'+won(s.unit_price)+'</td>'+
+        '<td class="font-mono">'+(availableQty!==null ? num(availableQty)+'개' : '-')+'</td>'+
+        '<td class="font-mono">'+num(s.average_lead_time)+'일</td>'+
+        '<td>'+(ok ? '<span class="badge-ok text-[11px] font-mono px-2.5 py-1 rounded-full">공급가능</span>' : '<span class="badge-no text-[11px] font-mono px-2.5 py-1 rounded-full">공급불가</span>')+'</td>';
+      tbody.appendChild(tr);
+    });
+
+    // ③ AI 추천 업체 (agent.py supplier_choice 사용)
+    var nameEl = document.getElementById('outRecommendName');
+    var reasonsEl = document.getElementById('outRecommendReasons');
+    reasonsEl.innerHTML = '';
+    var feasibleCount = supplierResult.filter(function(s){ return s.quantity_available; }).length;
+    if (supplierChoice){
+      var estTotal = orderQty * supplierChoice.unit_price;
+      nameEl.textContent = 'AI 추천 업체: ' + supplierChoice.supplier;
+      var reasons = [
+        '필요 수량 '+num(orderQty)+'개 전량 공급 가능',
+        '평균 납기 '+num(supplierChoice.average_lead_time)+'일',
+        (feasibleCount > 1 ? '공급 가능한 업체 중 단가·납기 기준 최적 업체' : '조건을 충족하는 유일한 공급업체'),
+        '예상 구매금액 '+won(estTotal)
+      ];
+      reasons.forEach(function(r){
+        var li = document.createElement('li');
+        li.className = 'flex items-start gap-2';
+        li.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" class="mt-0.5 flex-shrink-0"><path d="M5 12l4 4L19 6" stroke="#ff8c4d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>'+r+'</span>';
+        reasonsEl.appendChild(li);
+      });
+    } else {
+      nameEl.textContent = '조건을 충족하는 공급업체가 없습니다';
+      var li2 = document.createElement('li');
+      li2.textContent = (purchaseOrderResult && purchaseOrderResult.message)
+        ? purchaseOrderResult.message
+        : '공급업체의 공급가능수량을 늘리거나, 발주 필요량을 조정해야 합니다.';
+      reasonsEl.appendChild(li2);
+    }
+
+    // ④ 의사결정 근거 (공급 가능한 업체들만 가격·납기 기준 점수 비교)
+    var barsWrap = document.getElementById('decisionBars');
+    barsWrap.innerHTML = '';
+    var feasible = supplierResult.filter(function(s){ return s.quantity_available; });
+    if (feasible.length){
+      var minPrice = Math.min.apply(null, feasible.map(function(s){return s.unit_price;}));
+      var maxPrice = Math.max.apply(null, feasible.map(function(s){return s.unit_price;}));
+      var minLead = Math.min.apply(null, feasible.map(function(s){return s.average_lead_time;}));
+      var maxLead = Math.max.apply(null, feasible.map(function(s){return s.average_lead_time;}));
+      var scored = feasible.map(function(s){
+        var priceScore = maxPrice === minPrice ? 1 : (maxPrice - s.unit_price) / (maxPrice - minPrice);
+        var leadScore = maxLead === minLead ? 1 : (maxLead - s.average_lead_time) / (maxLead - minLead);
+        return { s:s, total: priceScore*0.6 + leadScore*0.4 };
+      });
+      scored.sort(function(a,b){ return b.total - a.total; });
+      scored.forEach(function(item){
+        var isPicked = supplierChoice && item.s.supplier === supplierChoice.supplier;
+        var row = document.createElement('div');
+        row.innerHTML =
+          '<div class="flex items-center justify-between text-xs font-mono mb-1.5">'+
+            '<span class="'+(isPicked?'text-orange-400':'text-slate-400')+'">'+item.s.supplier+(isPicked?' · 선택됨':'')+'</span>'+
+            '<span class="text-slate-500">종합점수 '+Math.round(item.total*100)+'</span>'+
+          '</div>'+
+          '<div class="w-full h-2 rounded-full bg-[rgba(255,255,255,.06)] overflow-hidden">'+
+            '<div style="width:'+Math.max(4,Math.round(item.total*100))+'%; height:100%; background:'+(isPicked?'linear-gradient(90deg, var(--orange-500), var(--orange-400))':'rgba(140,160,185,0.45)')+';"></div>'+
+          '</div>';
+        barsWrap.appendChild(row);
+      });
+    } else {
+      var noneP = document.createElement('p');
+      noneP.className = 'text-xs text-slate-500 font-mono';
+      noneP.textContent = '비교 가능한 공급업체가 없습니다.';
+      barsWrap.appendChild(noneP);
+    }
+
+    // ⑤ 발주서 초안
+    document.getElementById('poVendor').textContent = supplierChoice ? supplierChoice.supplier : '-';
+    document.getElementById('poQty').textContent = supplierChoice ? num(orderQty)+'개' : '-';
+    document.getElementById('poPrice').textContent = supplierChoice ? won(supplierChoice.unit_price) : '-';
+    document.getElementById('poTotal').textContent = supplierChoice ? won(orderQty*supplierChoice.unit_price) : '-';
+    document.getElementById('poLeadTime').textContent = supplierChoice ? num(supplierChoice.average_lead_time)+'일' : '-';
+
+    // ⑥ AI Agent 종합 리포트 (agent.py가 생성한 원문 그대로 표시)
+    var aiReportEl = document.getElementById('aiReportText');
+    if (aiReportEl) aiReportEl.textContent = aiReport || '(AI 리포트를 받지 못했습니다)';
+
+    var approvalStatus = document.getElementById('approvalStatus');
+    approvalStatus.classList.add('hidden');
+    approvalStatus.textContent = '';
+
+    resultsWrap.classList.remove('hidden');
+    document.querySelectorAll('.reveal-r').forEach(function(el, idx){
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(10px)';
+      setTimeout(function(){
+        el.style.transition = 'opacity .5s ease, transform .5s ease';
+        el.style.opacity = '1';
+        el.style.transform = 'translateY(0)';
+      }, reduceMotion ? 0 : idx*90);
+    });
+
+    setTimeout(function(){
+      resultsWrap.scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth', block:'start'});
+    }, 60);
+  }
+
+  // 백엔드(FastAPI /analyze)로 실제 데이터를 보내고 결과를 받아오는 함수
+  function runAnalysis(){
+    var targetQty = parseFloat(document.getElementById('targetQty').value) || 0;
+    var materialPerUnit = parseFloat(document.getElementById('materialPerUnit').value) || 0;
+    var currentStock = parseFloat(document.getElementById('currentStock').value) || 0;
+    var safetyStock = parseFloat(document.getElementById('safetyStock').value) || 0;
+    var suppliers = getSuppliers();
+
+    var requestBody = {
+      production_plan: targetQty,
+      material_per_product: materialPerUnit,
+      current_inventory: currentStock,
+      safety_stock: safetyStock,
+      suppliers: buildApiSuppliers(suppliers)
+    };
+
+    console.log('[진단] /analyze 로 보낸 requestBody:', requestBody);
+
+    return fetch(API_BASE + '/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(requestBody)
+    })
+    .then(function(res){
+      if (!res.ok){ throw new Error('서버 응답 오류 (status ' + res.status + ')'); }
+      return res.json();
+    })
+    .then(function(data){
+      console.log('[진단] /analyze 응답 원본(data):', data);
+      console.log('[진단] payload(=data.result):', data.result);
+      console.log('[진단] payload.supplier_result:', data.result ? data.result.supplier_result : undefined);
+      console.log('[진단] payload.report:', data.result ? data.result.report : undefined);
+      var payload = data.result;
+      renderResults(payload, {
+        targetQty: targetQty,
+        materialPerUnit: materialPerUnit,
+        currentStock: currentStock,
+        safetyStock: safetyStock,
+        suppliers: suppliers
+      });
+    });
+  }
+
+  runBtn.addEventListener('click', function(){
+    runBtn.disabled = true;
+    runBtn.style.opacity = '.7';
+    statusLine.classList.remove('text-red-400');
+    statusLine.innerHTML = 'AI 분석 중<span class="dot-pulse ml-1"><span></span><span></span><span></span></span>';
+
+    runAnalysis()
+      .then(function(){
+        statusLine.textContent = '분석 완료 · '+new Date().toLocaleTimeString('ko-KR');
+      })
+      .catch(function(err){
+        console.error(err);
+        statusLine.textContent = '분석 실패: FastAPI 서버(http://127.0.0.1:8000)에 연결할 수 없습니다.';
+        statusLine.classList.add('text-red-400');
+      })
+      .finally(function(){
+        runBtn.disabled = false;
+        runBtn.style.opacity = '1';
+      });
+  });
+
+  document.getElementById('approveBtn').addEventListener('click', function(){
+    var s = document.getElementById('approvalStatus');
+    s.classList.remove('hidden');
+    s.className = 'mt-4 text-xs font-mono text-cyan-400';
+    s.textContent = '✓ 승인 요청이 담당자에게 전달되었습니다. (데모 상태 전환 · 실제 발주는 실행되지 않습니다)';
+  });
+  document.getElementById('rejectBtn').addEventListener('click', function(){
+    var s = document.getElementById('approvalStatus');
+    s.classList.remove('hidden');
+    s.className = 'mt-4 text-xs font-mono text-red-400';
+    s.textContent = '✕ 초안이 반려되었습니다. 조건을 수정한 뒤 다시 분석을 실행해 주세요.';
+  });
+
+  /* ============ 6. ROI calculator ============ */
+  function calcRoi(){
+    var orders = parseFloat(document.getElementById('roiOrders').value) || 0;
+    var hoursPerOrder = parseFloat(document.getElementById('roiHoursPerOrder').value) || 0;
+    var wage = parseFloat(document.getElementById('roiWage').value) || 0;
+    var autoRate = (parseFloat(document.getElementById('roiAutomationRate').value) || 0) / 100;
+    var buildCost = parseFloat(document.getElementById('roiBuildCost').value) || 0;
+    var opCost = parseFloat(document.getElementById('roiOpCost').value) || 0;
+
+    var existingHours = orders * hoursPerOrder;
+    var savedHours = existingHours * autoRate;
+    var laborSavings = savedHours * wage;
+    var netMonthly = laborSavings - opCost;
+
+    document.getElementById('roiExistingHours').textContent = num(existingHours)+'시간';
+    document.getElementById('roiSavedHours').textContent = num(savedHours)+'시간';
+    document.getElementById('roiLaborSavings').textContent = won(laborSavings);
+    document.getElementById('roiNetSavings').textContent = won(netMonthly);
+
+    var paybackEl = document.getElementById('roiPayback');
+    var annualEl = document.getElementById('roiAnnual');
+
+    if (netMonthly > 0 && buildCost > 0){
+      var paybackMonths = buildCost / netMonthly;
+      paybackEl.textContent = (paybackMonths < 1 ? '1개월 미만' : paybackMonths.toFixed(1)+'개월');
+      var annualNet = netMonthly*12;
+      var roiPct = ((annualNet - buildCost) / buildCost) * 100;
+      annualEl.textContent = (roiPct>=0?'+':'') + Math.round(roiPct) + '%';
+    } else if (buildCost === 0 && netMonthly > 0){
+      paybackEl.textContent = '즉시';
+      annualEl.textContent = '∞';
+    } else {
+      paybackEl.textContent = '회수 불가';
+      annualEl.textContent = Math.round(((netMonthly*12) / (buildCost||1))*100) + '%';
+    }
+  }
+
+  document.getElementById('calcRoiBtn').addEventListener('click', calcRoi);
+  ['roiOrders','roiHoursPerOrder','roiWage','roiAutomationRate','roiBuildCost','roiOpCost'].forEach(function(id){
+    document.getElementById(id).addEventListener('change', calcRoi);
+  });
+  calcRoi();
+
+})();
+</script>
+</body>
+</html>
