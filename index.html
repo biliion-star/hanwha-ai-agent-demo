@@ -951,9 +951,22 @@
       body: JSON.stringify(requestBody)
     })
     .then(function(res){
-      if (!res.ok){ throw new Error('서버 응답 오류 (status ' + res.status + ')'); }
-      return res.json();
-    })
+  return res.text().then(function(text){
+    if (!res.ok){
+      throw new Error(
+        '서버 오류 ' + res.status + ': ' + text
+      );
+    }
+
+    try {
+      return JSON.parse(text);
+    } catch(e) {
+      throw new Error(
+        '서버가 JSON이 아닌 응답을 반환했습니다: ' + text
+      );
+    }
+  });
+})
     .then(function(data){
       console.log('[진단] /analyze 응답 원본(data):', data);
       console.log('[진단] payload(=data.result):', data.result);
