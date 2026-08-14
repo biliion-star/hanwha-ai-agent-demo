@@ -11,7 +11,7 @@ client = genai.Client()
 
 # 과부하(503)/속도제한(429) 등 일시적인 오류일 때 재시도할 모델 순서.
 # 1순위 모델이 계속 실패하면 자동으로 다음 모델로 넘어간다.
-REPORT_MODELS = ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-2.0-flash"]
+REPORT_MODELS = ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite"]
 RETRYABLE_MARKERS = ("503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "DEADLINE_EXCEEDED")
 
 
