@@ -1,4 +1,5 @@
 import json
+import time
 import traceback
 from google import genai
 
@@ -7,6 +8,52 @@ from tools.supplier import check_suppliers
 from tools.purchase_order import generate_purchase_order_draft
 
 client = genai.Client()
+
+# 과부하(503)/속도제한(429) 등 일시적인 오류일 때 재시도할 모델 순서.
+# 1순위 모델이 계속 실패하면 자동으로 다음 모델로 넘어간다.
+REPORT_MODELS = ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-2.0-flash"]
+RETRYABLE_MARKERS = ("503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "DEADLINE_EXCEEDED")
+
+
+def _is_retryable(exc):
+    text = str(exc)
+    return any(marker in text for marker in RETRYABLE_MARKERS)
+
+
+def _generate_report(contents, max_retries_per_model=2, base_delay=1.5):
+    last_error = None
+
+    for model in REPORT_MODELS:
+        for attempt in range(max_retries_per_model):
+            try:
+                response = client.models.generate_content(model=model, contents=contents)
+                if response.text:
+                    return response.text
+
+                finish_reason = None
+                try:
+                    finish_reason = response.candidates[0].finish_reason
+                except Exception:
+                    pass
+                last_error = f"[AI 리포트 없음] model={model}, finish_reason={finish_reason}"
+                break  # 응답은 왔지만 텍스트가 없는 경우 -> 재시도 대신 다음 모델로
+
+            except Exception as e:
+                last_error = e
+                retryable = _is_retryable(e)
+                print(f"=== Gemini 호출 실패 (model={model}, attempt={attempt + 1}/{max_retries_per_model}, retryable={retryable}) ===")
+                traceback.print_exc()
+
+                if retryable and attempt < max_retries_per_model - 1:
+                    delay = base_delay * (2 ** attempt)
+                    print(f"{delay:.1f}초 후 재시도합니다...")
+                    time.sleep(delay)
+                    continue
+                break  # 재시도 불가능한 오류거나 마지막 시도 -> 다음 모델로
+
+    if isinstance(last_error, Exception):
+        return f"[AI 리포트 생성 실패] {type(last_error).__name__}: {last_error}"
+    return last_error or "[AI 리포트 생성 실패] 알 수 없는 오류"
 
 
 def run_agent(
@@ -126,29 +173,7 @@ def run_agent(
 계산값은 위 Python Tool 결과를 그대로 사용하라.
 """
 
-    final_response = None
-    final_text = None
-
-    try:
-        final_response = client.models.generate_content(
-            model="gemini-3.5-flash",
-            contents=final_input
-        )
-        final_text = final_response.text
-
-    except Exception as e:
-        print("=== Gemini 호출 중 예외 발생 ===")
-        traceback.print_exc()
-        final_text = f"[AI 리포트 생성 실패] {type(e).__name__}: {e}"
-
-    if not final_text:
-        finish_reason = None
-        try:
-            finish_reason = final_response.candidates[0].finish_reason
-        except Exception:
-            pass
-        print(f"=== Gemini 응답에 텍스트가 없습니다 (finish_reason={finish_reason}) ===")
-        final_text = f"[AI 리포트 없음] finish_reason={finish_reason}"
+    final_text = _generate_report(final_input)
 
     print("=== 최종 Agent 결과 ===")
     print(final_text)
